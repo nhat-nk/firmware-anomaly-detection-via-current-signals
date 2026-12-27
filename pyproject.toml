@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "firmware-anomaly-detection"
+version = "0.0.1"
+description = "Detect firmware behaviour changes from current consumption signals"
+requires-python = ">=3.12"
+license = "MIT"
+# Thư viện dùng trực tiếp. Phiên bản chính xác nằm trong requirements.lock.
+dependencies = [
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "pyserial",
+    "scikit-learn",
+    "scipy",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
