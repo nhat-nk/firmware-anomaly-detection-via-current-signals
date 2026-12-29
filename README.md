@@ -1,6 +1,6 @@
 # Firmware Anomaly Detection via Current Signals
 
-**English** | [Tiếng Việt](README.vi.md)
+**English** | [Tiếng Việt](README.vi.md) | [简体中文](README.zh-CN.md)
 
 Detects changes in the behaviour of embedded firmware by analysing the supply current of the device from the outside. The method needs no agent, debug port or memory access on the monitored device.
 

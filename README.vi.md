@@ -1,6 +1,6 @@
 # Phát hiện firmware bất thường qua tín hiệu dòng điện
 
-[English](README.md) | **Tiếng Việt**
+[English](README.md) | **Tiếng Việt** | [简体中文](README.zh-CN.md)
 
 Phát hiện firmware của thiết bị nhúng thay đổi hành vi bằng cách phân tích dòng điện cấp cho thiết bị, đo từ bên ngoài. Phương pháp không cần cài phần mềm giám sát, không cần cổng gỡ lỗi và không cần đọc bộ nhớ của thiết bị được theo dõi.
 
