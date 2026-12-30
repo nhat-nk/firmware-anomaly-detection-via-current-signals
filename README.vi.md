@@ -57,9 +57,9 @@ Dữ liệu huấn luyện, hiệu chỉnh và kiểm tra lấy từ các phiên
 Cần Windows và Python 3.14. Chạy các lệnh sau tại thư mục gốc của repository:
 
 ```powershell
-py -3.14 -m venv ..\local\venv
-..\local\venv\Scripts\python.exe -m pip install -r requirements.lock -e .
-..\local\venv\Scripts\python.exe -m pytest
+py -3.14 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.lock -e .
+.venv\Scripts\python.exe -m pytest
 ```
 
 Xem [docs/SETUP.md](docs/SETUP.md) để biết chi tiết và cách xử lý lỗi.

@@ -57,9 +57,9 @@ flowchart LR
 需要 Windows 和 Python 3.14。请在仓库根目录下运行以下命令：
 
 ```powershell
-py -3.14 -m venv ..\local\venv
-..\local\venv\Scripts\python.exe -m pip install -r requirements.lock -e .
-..\local\venv\Scripts\python.exe -m pytest
+py -3.14 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.lock -e .
+.venv\Scripts\python.exe -m pytest
 ```
 
 详细说明和故障排除请参阅 [docs/SETUP.md](docs/SETUP.md)（越南语）。

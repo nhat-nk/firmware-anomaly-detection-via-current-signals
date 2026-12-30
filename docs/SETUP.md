@@ -5,9 +5,9 @@ Dành cho Windows, Python 3.14. Mở Terminal tại thư mục repository này (
 | Bước | Lệnh | Đạt khi |
 |---|---|---|
 | 1. Kiểm tra Python | `py -3.14 --version` | Hiện `Python 3.14.x` |
-| 2. Tạo môi trường riêng | `py -3.14 -m venv ..\local\venv` | Không báo lỗi, có thư mục `..\local\venv` |
-| 3. Cài thư viện | `..\local\venv\Scripts\python.exe -m pip install -r requirements.lock -e .` | Dòng gần cuối bắt đầu bằng `Successfully installed` |
-| 4. Chạy test | `..\local\venv\Scripts\python.exe -m pytest` | Dòng cuối ghi `27 passed` |
+| 2. Tạo môi trường riêng | `py -3.14 -m venv .venv` | Không báo lỗi, có thư mục `.venv` |
+| 3. Cài thư viện | `.venv\Scripts\python.exe -m pip install -r requirements.lock -e .` | Dòng gần cuối bắt đầu bằng `Successfully installed` |
+| 4. Chạy test | `.venv\Scripts\python.exe -m pytest` | Dòng cuối ghi `passed`, không có `failed` |
 
 Bước 1 đến 3 chỉ làm một lần trên mỗi máy. Bước 3 tải khoảng 90 MB.
 
@@ -24,7 +24,8 @@ Bước 1 đến 3 chỉ làm một lần trên mỗi máy. Bước 3 tải kho�
 ## Khi có lỗi
 
 - **`py` không nhận ra** hoặc không có bản 3.14: cài Python 3.14 từ [python.org](https://www.python.org/downloads/), mở lại Terminal.
-- **Môi trường hỏng:** xóa thư mục `..\local\venv` rồi làm lại từ bước 2. Thư mục này chỉ chứa tệp tạo lại được.
+- **Môi trường hỏng:** xóa thư mục `.venv` rồi làm lại từ bước 2. Thư mục này chỉ chứa tệp tạo lại được.
+- **Cài thư viện báo không tìm thấy tệp hoặc đường dẫn quá dài:** Windows mặc định giới hạn đường dẫn khoảng 260 ký tự. Đặt repository ở nơi có đường dẫn ngắn, nên dưới 125 ký tự.
 
 ## Đổi thư viện
 

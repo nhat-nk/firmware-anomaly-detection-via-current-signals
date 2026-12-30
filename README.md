@@ -57,9 +57,9 @@ Training, calibration and test data come from different measurement sessions and
 Requires Windows and Python 3.14. Run the commands from the repository root:
 
 ```powershell
-py -3.14 -m venv ..\local\venv
-..\local\venv\Scripts\python.exe -m pip install -r requirements.lock -e .
-..\local\venv\Scripts\python.exe -m pytest
+py -3.14 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.lock -e .
+.venv\Scripts\python.exe -m pytest
 ```
 
 See [docs/SETUP.md](docs/SETUP.md) (in Vietnamese) for details and troubleshooting.
