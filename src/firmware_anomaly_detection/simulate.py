@@ -64,8 +64,8 @@ def main():
     info, good = make_session()
 
     faulty = drop_rows(good, 0.015)
-    faulty.loc[1000, "t_us"] = faulty.loc[999, "t_us"] - 500  # thời gian lùi
-    faulty.loc[2000:2004, "shunt_raw"] = 32767  # bão hòa
+    faulty.loc[1000, "t_us"] = faulty.loc[999, "t_us"] - 500  # sai thứ tự thời gian
+    faulty.loc[2000:2004, "shunt_raw"] = 32767  # vượt thang đo
 
     for name, samples in [("phien_tot", good), ("phien_loi", faulty)]:
         print(write_session(Path(sys.argv[1]) / name, info | {"session_id": name}, samples))

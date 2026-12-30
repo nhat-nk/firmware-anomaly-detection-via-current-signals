@@ -13,7 +13,8 @@ from firmware_anomaly_detection.io import SessionError, file_line, load_session
 
 # Mất từ 1% mẫu trở lên thì không dùng phiên (điều kiện PoC-2 trong kế hoạch).
 MAX_LOST_FRACTION = 0.01
-# Nhịp của chip có dung sai khoảng 10%. Lệch quá 20% thường là sai chế độ đo hoặc sai đơn vị.
+# Chu kỳ lấy mẫu của cảm biến có thể lệch khoảng 10%.
+# Lệch quá 20% thường là sai chế độ đo hoặc sai đơn vị.
 MAX_PERIOD_ERROR = 0.20
 # Thanh ghi 16 bit có dấu của INA226 dừng ở hai giá trị này.
 SATURATED_HIGH = 32767
@@ -21,13 +22,13 @@ SATURATED_LOW = -32768
 
 LABELS = {
     "lost": "mất mẫu",
-    "late": "bộ ghi chậm",
-    "time_back": "thời gian lùi",
-    "time_repeat": "thời gian trùng",
-    "seq_back": "số thứ tự lùi",
-    "seq_repeat": "số thứ tự trùng",
-    "reboot": "bo ghi khởi động lại",
-    "saturated": "bão hòa",
+    "late": "lấy mẫu trễ",
+    "time_back": "sai thứ tự thời gian",
+    "time_repeat": "trùng thời điểm đo",
+    "seq_back": "sai thứ tự mẫu",
+    "seq_repeat": "trùng số thứ tự",
+    "reboot": "bộ ghi khởi động lại",
+    "saturated": "vượt thang đo",
     "flagged": "bộ ghi báo lỗi",
 }
 # Các lỗi khiến cả phiên không dùng được. "lost" xét riêng theo tỷ lệ.
@@ -46,7 +47,7 @@ class Issue:
 class QualityReport:
     session_id: str
     rows: int
-    period_us: float | None  # nhịp thật, None nếu không tính được
+    period_us: float | None  # chu kỳ lấy mẫu thực tế, None nếu không tính được
     lost: int
     lost_fraction: float
     issues: list
@@ -83,7 +84,7 @@ def check_session(session):
 
 
 def measure_period(t_us):
-    """Nhịp thật của phiên: trung vị các khoảng cách thời gian đi tới."""
+    """Chu kỳ lấy mẫu thực tế: trung vị của các khoảng thời gian lớn hơn 0."""
     steps = np.diff(t_us)
     steps = steps[steps > 0]
     return float(np.median(steps)) if len(steps) else None
@@ -96,7 +97,7 @@ def find_reboots(boot_id):
 
 
 def find_order_errors(samples):
-    """Thời gian hoặc số thứ tự bị trùng hay lùi trong cùng một lần khởi động."""
+    """Tìm chỗ trùng hoặc sai thứ tự của thời gian và mẫu trong cùng một lần khởi động."""
     boot_id = samples["boot_id"].to_numpy()
     same_boot = boot_id[1:] == boot_id[:-1]
     issues = []
@@ -124,10 +125,10 @@ def find_runs(kind, mask):
 def find_reasons(issues, period_us, nominal_us, lost_fraction):
     reasons = []
     if period_us is None:
-        reasons.append("không tính được nhịp lấy mẫu")
+        reasons.append("không tính được chu kỳ lấy mẫu")
     elif abs(period_us - nominal_us) > MAX_PERIOD_ERROR * nominal_us:
         reasons.append(
-            f"nhịp đo được {period_us:g} µs, dự kiến {nominal_us:g} µs: "
+            f"chu kỳ lấy mẫu là {period_us:g} µs, dự kiến {nominal_us:g} µs: "
             "có thể sai đơn vị thời gian hoặc sai chế độ đo"
         )
     if lost_fraction >= MAX_LOST_FRACTION:
@@ -145,9 +146,9 @@ def format_report(report):
     lines += [f"  - {reason}" for reason in report.reasons]
     lines.append(f"Số dòng: {report.rows}")
     if report.period_us is not None:
-        lines.append(f"Nhịp thật: {report.period_us:g} µs ({1e6 / report.period_us:.0f} mẫu/s)")
+        lines.append(f"Chu kỳ lấy mẫu: {report.period_us:g} µs ({1e6 / report.period_us:.0f} mẫu/s)")
     lines.append(f"Mẫu bị mất: {report.lost} ({report.lost_fraction:.2%})")
-    lines.append(f"Đoạn có vấn đề: {len(report.issues)}")
+    lines.append(f"Số đoạn có lỗi: {len(report.issues)}")
     for kind, label in LABELS.items():
         found = [issue for issue in report.issues if issue.kind == kind]
         if found:
