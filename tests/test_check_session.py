@@ -127,7 +127,7 @@ def test_session_longer_than_72_minutes(check):
 
 
 def test_32_bit_time_wrapping_is_caught(check):
-    # Nếu bộ ghi lỡ dùng bộ đếm 32 bit, thời gian sẽ nhảy lùi về 0 giữa phiên.
+    # Nếu bộ ghi lỡ dùng bộ đếm 32 bit, thời gian sẽ quay về 0 giữa phiên.
     info, samples = make_session(start_us=2**32 - 2_000_000)
     samples["t_us"] %= 2**32
     report = check(info, samples)

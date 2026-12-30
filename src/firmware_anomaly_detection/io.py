@@ -1,7 +1,7 @@
 """Đọc một thư mục phiên đo (samples.csv và session.json).
 
 Tệp không đọc đúng được thì bị từ chối bằng SessionError, kèm lý do.
-Dữ liệu đọc được nhưng có vấn đề (mất mẫu, thời gian lùi...) là việc của quality.py.
+Dữ liệu đọc được nhưng có lỗi (mất mẫu, sai thứ tự thời gian...) là việc của quality.py.
 """
 
 import json

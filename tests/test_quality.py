@@ -19,7 +19,7 @@ def order_errors(boot_id, seq, t_us):
 
 
 def test_period_is_measured_from_data():
-    # Một khoảng dài và một lần lùi không làm lệch trung vị.
+    # Một khoảng dài và một chỗ sai thứ tự không làm lệch trung vị.
     assert measure_period(pd.Series([0, 1000, 2000, 9000, 8500, 9500, 10500])) == 1000
 
 

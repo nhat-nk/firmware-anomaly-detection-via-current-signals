@@ -1,4 +1,4 @@
-"""Test cho hàm find_gaps: mất mẫu, bộ ghi chậm và các trường hợp biên."""
+"""Test cho hàm find_gaps: mất mẫu, lấy mẫu trễ và các trường hợp biên."""
 
 import pytest
 
@@ -6,7 +6,7 @@ from firmware_anomaly_detection.gaps import find_gaps
 
 
 def gaps(seq, t_us):
-    """Gọi find_gaps với nhịp 1000 µs, cho phép trễ thêm 500 µs."""
+    """Gọi find_gaps với chu kỳ 1000 µs, cho phép trễ thêm 500 µs."""
     return find_gaps(seq, t_us, 1000, 500)
 
 

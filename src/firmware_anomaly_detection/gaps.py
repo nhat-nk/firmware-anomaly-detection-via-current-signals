@@ -1,4 +1,4 @@
-"""Tìm khoảng trống trong dãy mẫu: mất mẫu ("lost") và bộ ghi chậm ("late")."""
+"""Tìm khoảng trống trong dãy mẫu: mất mẫu ("lost") và lấy mẫu trễ ("late")."""
 
 from typing import NamedTuple
 
@@ -21,7 +21,7 @@ def find_gaps(seq, t_us, period_us, tolerance_us):
     - seq nhảy số                                  -> "lost"
     - seq liền nhau, nhưng cách nhau lâu hơn
       period_us + tolerance_us                     -> "late"
-    - seq đứng yên hoặc lùi                        -> bỏ qua, quality.py sẽ báo
+    - seq không đổi hoặc giảm                      -> bỏ qua, quality.py sẽ báo
     """
     found = []
     for i in range(1, len(seq)):
