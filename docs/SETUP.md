@@ -19,7 +19,25 @@ Bước 1 đến 3 chỉ làm một lần trên mỗi máy. Bước 3 tải kho�
 
 ## Bộ test hiện có kiểm tra gì
 
-`tests/test_environment.py` kiểm tra phiên bản Python, từng thư viện khớp `requirements.lock`, và vài thư viện chính chạy được một phép tính nhỏ. Test đạt chỉ nói môi trường đúng, chưa nói gì về dữ liệu đo hay khả năng phát hiện firmware.
+| Tệp trong `tests/` | Kiểm tra |
+|---|---|
+| `test_environment.py` | Phiên bản Python, thư viện khớp `requirements.lock` và chạy được |
+| `test_io.py` | Đọc phiên đo, từ chối tệp sai kèm lý do |
+| `test_quality.py` | Từng phép tìm lỗi riêng lẻ |
+| `test_gaps.py` | Hàm tìm khoảng trống `find_gaps` |
+| `test_check_session.py` | Cả quy trình trên phiên mô phỏng |
+
+Mọi dữ liệu trong test là mô phỏng. Test đạt chưa nói gì về phép đo thật hay khả năng phát hiện firmware.
+
+## Thử trên phiên mô phỏng
+
+```text
+.venv\Scripts\python.exe -m firmware_anomaly_detection.simulate ..\local\mo_phong
+.venv\Scripts\python.exe -m firmware_anomaly_detection.quality ..\local\mo_phong\phien_tot
+.venv\Scripts\python.exe -m firmware_anomaly_detection.quality ..\local\mo_phong\phien_loi
+```
+
+Lệnh đầu tạo hai phiên, một tốt và một có lỗi cố ý. Hai lệnh sau in báo cáo chất lượng.
 
 ## Khi có lỗi
 
