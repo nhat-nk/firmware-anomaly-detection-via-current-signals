@@ -27,8 +27,8 @@ flowchart LR
 
 | Giai đoạn | Mục đích |
 |---|---|
-| Thu dữ liệu | Một bo ghi riêng lấy mẫu dòng điện, nên thiết bị được theo dõi không phải tự đo chính nó |
-| Kiểm tra chất lượng | Tìm mẫu bị mất, lỗi thời gian, cảm biến bão hòa và bộ ghi khởi động lại trước khi phân tích |
+| Thu dữ liệu | Một bộ ghi riêng lấy mẫu dòng điện, nên thiết bị được theo dõi không phải tự đo chính nó |
+| Kiểm tra chất lượng | Tìm mẫu bị mất, lỗi thời gian, mẫu vượt thang đo và bộ ghi khởi động lại trước khi phân tích |
 | Trích xuất đặc trưng | Tóm tắt tín hiệu dòng điện theo từng cửa sổ thời gian cố định |
 | Phát hiện | Chấm điểm từng cửa sổ so với mô hình của hành vi bình thường |
 
