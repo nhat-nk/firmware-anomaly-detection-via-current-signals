@@ -50,4 +50,6 @@ def test_repeated_or_backward_seq_is_ignored():
     assert gaps([5, 5, 4], [0, 9000, 18000]) == []
 
 
-# Ca của bạn: nghĩ ra một tình huống chưa có ở trên và viết test cho nó tại đây.
+def test_first_row_is_not_compared_with_last():
+    # Dòng đầu không có dòng liền trước. Nếu lỡ so với dòng cuối, hàm sẽ báo mất 5 mẫu.
+    assert gaps([9, 3], [0, 1000]) == []
