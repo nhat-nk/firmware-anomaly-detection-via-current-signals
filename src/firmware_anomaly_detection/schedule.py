@@ -31,6 +31,7 @@ BUILDS = {
     "B2_day": "b2_day",
     "B_bi_mat": "b_bi_mat",
 }
+MODES = ["T1", "T2"]
 SIX_BUILDS = list(BUILDS)[:6]
 ORIGINAL = ["A", "A_phay"]
 SECRET = "B_bi_mat"
@@ -86,12 +87,26 @@ def make_schedule():
     # Các tình huống đo nối tiếp phiên dài cuối cùng nên bo đã ấm sẵn.
     for event, mode in zip(EVENTS, ["T1", "T1", "T1", "T2"]):
         add(2, 1, "A", mode, EVENT, EVENTS[event][0], 0, event)
-    for board, modes in [(1, ["T1", "T2"]), (3, ["T2", "T1"])]:
-        for mode in modes:
-            for place in random.permutation(len(SIX_BUILDS)):
-                add(3, board, SIX_BUILDS[place], mode, TEST, SHORT_S)
-        add(3, board, SECRET, modes[-1], TEST, SHORT_S)
+    for board in [1, 3]:
+        for place, build in enumerate(mixed_order(random) + [SECRET]):
+            add(3, board, build, MODES[place % 2], TEST, SHORT_S)
     return plans
+
+
+def mixed_order(random):
+    """Thứ tự 12 phiên của một bo ở buổi 3, bốc lại cho tới khi đủ ba điều kiện.
+
+    - Nửa đầu và nửa sau đều có đủ 6 bản.
+    - T1 và T2 xen kẽ nhau, mỗi bản chạy đủ cả hai chế độ.
+    - Cứ 3 phiên liên tiếp (1–3, 4–6, 7–9, 10–12) thì có đúng một phiên A hoặc A′.
+    Nhờ vậy dòng có trôi dần theo giờ thì cũng khó bị nhầm với tác động của firmware.
+    """
+    while True:
+        order = [SIX_BUILDS[n] for _ in range(2) for n in random.permutation(len(SIX_BUILDS))]
+        both_modes = set(order[:6:2]) == set(order[7::2])
+        groups = [order[n:n + 3] for n in range(0, 12, 3)]
+        if both_modes and all(sum(b in ORIGINAL for b in group) == 1 for group in groups):
+            return order
 
 
 def trial_plan():

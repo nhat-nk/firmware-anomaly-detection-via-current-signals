@@ -23,6 +23,8 @@ README = f"""# Bộ dữ liệu dòng điện của nút IoT
 
 **{DISCLOSURE}**
 
+Bộ này gồm @@SO_PHIEN@@.
+
 Đây không phải 15 ngày đo thật. Chỉ có ngày 1, 8 và 11 là phiên đo thật, các ngày còn lại do
 chương trình tạo từ ba buổi đó bằng cách đổi nhiệt độ, nhiễu và độ trôi của dòng.
 Tệp `nguon_goc.csv` ghi từng phiên được tạo từ phiên đo nào.
@@ -78,7 +80,12 @@ def export(sessions, settings, folder):
     catalog = pd.DataFrame(catalog)
     for name, table in [("danh_muc", catalog), ("nguon_goc", pd.DataFrame(sources))]:
         table.to_csv(folder / f"{name}.csv", index=False, encoding="utf-8", lineterminator="\n")
-    (folder / "README.md").write_text(README, encoding="utf-8")
+    minutes = sum(session.info["record_s"] for session in sessions) // 60
+    counts = (
+        f"{len(sessions)} phiên đo thật ({minutes // 60} giờ {minutes % 60} phút ghi dòng điện) "
+        f"và {len(catalog) - len(sessions)} phiên tạo thêm"
+    )
+    (folder / "README.md").write_text(README.replace("@@SO_PHIEN@@", counts), encoding="utf-8")
     return catalog
 
 

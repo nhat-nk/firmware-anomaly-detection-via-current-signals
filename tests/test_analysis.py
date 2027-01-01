@@ -14,6 +14,7 @@ from firmware_anomaly_detection.augment import (
     DAYS,
     AugmentSettings,
     all_copies,
+    learn_settings,
     make_copy,
 )
 from firmware_anomaly_detection.dataset import export
@@ -33,7 +34,9 @@ from firmware_anomaly_detection.schedule import EVENT, TEST, THRESHOLD
 from firmware_anomaly_detection.temperature import TemperatureEffect, fit_temperature
 from firmware_anomaly_detection.windows import FEATURES
 
-SETTINGS = AugmentSettings(slope_ma_per_c=0.1, session_ma=0.3)
+SETTINGS = AugmentSettings(
+    slope_ma_per_c=0.1, session_ma=0.3, reference_c=27.0, mode_ma={"T1": 43.0, "T2": 44.0}
+)
 
 
 def train_sessions(temps=(27.0,)):
@@ -77,13 +80,42 @@ def test_copies_are_repeatable_and_leave_the_original_alone():
 
 
 def test_copy_changes_stay_small_and_follow_temperature():
-    session = measured(plan())
+    session = measured(plan(purpose=TEST))
     for number in range(1, 7):
         copy = make_copy(session, number, SETTINGS)
         warmer_c = copy.temperature["temp_c"].iloc[0] - 27
         assert abs(warmer_c) <= 3
         change = copy.current_ma.mean() - session.current_ma.mean()
         assert abs(change - 0.1 * warmer_c) < 4 * SETTINGS.session_ma
+
+
+def test_copies_of_training_sessions_do_not_spread_wider_than_real_ones():
+    """Phiên lệch sẵn 2 mA thì các bản tạo thêm vẫn nằm quanh trung bình của chế độ đó."""
+    session = measured(plan())
+    level = session.current_ma.mean()
+    settings = AugmentSettings(0.0, 0.3, 27.0, {"T1": level - 2})
+    means = [make_copy(session, n, settings).current_ma.mean() for n in range(1, 200)]
+    assert np.mean(means) == pytest.approx(level - 2, abs=0.1)
+    assert np.std(means) == pytest.approx(0.3, abs=0.06)
+
+
+def test_short_sessions_drift_less_than_long_ones():
+    def drift(record_s):
+        session = measured(plan(purpose=TEST, record_s=record_s))
+        change = make_copy(session, 1, SETTINGS).current_ma - session.current_ma
+        tenth = len(change) // 10
+        return abs(change[-tenth:].mean() - change[:tenth].mean())
+
+    assert drift(1800) == pytest.approx(6 * drift(300), rel=0.15)
+
+
+def test_spread_does_not_count_the_effect_of_temperature():
+    sessions = [
+        measured(plan(f"p{n}", mode=f"T{n % 2 + 1}"), seed=1, temp_c=24 + n) for n in range(6)
+    ]
+    effect = fit_temperature(sessions)
+    without = TemperatureEffect(0.0, effect.reference_c, effect.range_c)
+    assert learn_settings(sessions, effect).session_ma < learn_settings(sessions, without).session_ma / 3
 
 
 def test_power_cut_stays_a_power_cut_in_copies():
