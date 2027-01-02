@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import shutil
 import stat
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +32,8 @@ from firmware_anomaly_detection.schedule import (
 from firmware_anomaly_detection.stream import RECEIVER_BAUD, RECORDER_BAUD, SerialLines
 
 REJECTED = "khong_dung"
+PLOT_SESSIONS = Path("tools/plot_sessions.py")
+PLOTS = Path("data/plots")
 PIO = r'& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe"'
 SILENCE_LIMIT = 50  # 50 lần đợi 0,2 giây là 10 giây không có dòng nào từ bộ ghi
 
@@ -135,6 +138,14 @@ def print_schedule(plans, data):
         print(f"{number:2}  {done}  buổi {plan.part}  {plan.session_id}")
 
 
+def plot_sessions(data, images=PLOTS):
+    """Vẽ phiên vừa đo bằng chương trình riêng, để vẽ lỗi cũng không ảnh hưởng việc đo."""
+    sys.stdout.flush()
+    command = [sys.executable, PLOT_SESSIONS, "--du-lieu", data, "--ra", images]
+    if subprocess.run(command, check=False).returncode:
+        print("Chưa vẽ được đồ thị. Dữ liệu đo vẫn được lưu bình thường.")
+
+
 def parse_arguments(arguments=None):
     parser = argparse.ArgumentParser(description="Đo phiên kế tiếp trong lịch.")
     parser.add_argument("--nut", metavar="COM", help="cổng COM của nút, chỉ dùng khi nạp")
@@ -201,6 +212,7 @@ def main():
             print("\n".join(trial_report(folder)))
         except SessionError:
             pass
+    plot_sessions(options.du_lieu)
     sys.exit(1 if problems else 0)
 
 
