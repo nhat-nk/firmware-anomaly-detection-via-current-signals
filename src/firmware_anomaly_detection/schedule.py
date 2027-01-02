@@ -51,6 +51,7 @@ class Plan:
 
 
 POWER_CUT = "mat_dien"
+RECEIVER_OFF = "tat_tram_thu"
 
 # Việc phải làm trong từng tình huống: (giây thứ mấy, làm gì).
 EVENTS = {
@@ -63,7 +64,7 @@ EVENTS = {
         ],
     ),
     "doi_che_do": (300, [(100, "Nhấn nút một lần để sang T2, LED nháy 2 lần")]),
-    "tat_tram_thu": (300, [(30, "RÚT cáp USB của trạm thu")]),
+    RECEIVER_OFF: (300, [(30, "RÚT cáp USB của trạm thu")]),
 }
 
 

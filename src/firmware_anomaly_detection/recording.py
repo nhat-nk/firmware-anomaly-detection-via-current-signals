@@ -7,6 +7,9 @@ Thời gian lấy theo đồng hồ của bộ ghi, không theo đồng hồ má
 import csv
 import json
 from dataclasses import asdict
+from itertools import pairwise
+
+import pandas as pd
 
 from firmware_anomaly_detection.io import (
     SHUNT_LSB_UV,
@@ -15,7 +18,14 @@ from firmware_anomaly_detection.io import (
     raw_to_ma,
 )
 from firmware_anomaly_detection.quality import check_session
-from firmware_anomaly_detection.schedule import EVENT, EVENTS, POWER_CUT, SECRET, TEST
+from firmware_anomaly_detection.schedule import (
+    EVENT,
+    EVENTS,
+    POWER_CUT,
+    RECEIVER_OFF,
+    SECRET,
+    TEST,
+)
 from firmware_anomaly_detection.stream import (
     BROWNOUT,
     NodePacket,
@@ -37,6 +47,10 @@ EXTRA_US = 100_000  # ghi dư một chút để đoạn 10 giây cuối cùng kh
 TELL_EVERY_US = 30_000_000
 RESTART_GAP_US = 3_000_000
 HOT_C = 40.0
+# Nút gửi một gói sau mỗi 8 đến 12 giây.
+SILENCE_TELL_US = 30_000_000
+SILENCE_LIMIT_S = 60
+SILENT_EVENTS = [POWER_CUT, RECEIVER_OFF]  # các tình huống cố ý làm mất gói
 NODE_COLUMNS = ["t_us", *NodePacket.__dataclass_fields__]
 
 WAIT_OFF, WAIT_ON, WAIT_READY, RECORDING, DONE = range(5)
@@ -53,6 +67,7 @@ class SessionRecorder:
         self.streak = 0
         self.held_lines = []  # các mẫu đầu tiên sau khi có điện, trước khi chắc chắn là đã có điện
         self.packet = None
+        self.silent_since_us = None  # None khi không cần theo dõi gói tin
         self.boot_count = None
         self.restarts = []
         self.modes = set()  # các chế độ thấy được trong phần ghi, sau khi bo đã ấm
@@ -127,6 +142,8 @@ class SessionRecorder:
         self.state = RECORDING
         self.start_us = self.held_lines[0][1]
         self.next_tell_us = self.start_us
+        if self.has_receiver and self.plan.event not in SILENT_EVENTS:
+            self.silent_since_us = self.next_silence_us = self.start_us
         self.say("Đã có điện, bắt đầu tính giờ." if self.plan.warmup_s else "Bắt đầu ghi.")
         for line, _ in self.held_lines:
             self._write(line)
@@ -141,9 +158,20 @@ class SessionRecorder:
         if self.now_us >= self.next_tell_us:
             self.next_tell_us += TELL_EVERY_US
             self._tell_progress(elapsed_us)
+        if self.silent_since_us is not None:
+            self._check_silence()
         if elapsed_us >= self.end_us:
             self.state = DONE
             self.say("Đã ghi đủ thời gian.")
+
+    def _check_silence(self):
+        silent_us = self.now_us - self.silent_since_us
+        if silent_us < SILENCE_TELL_US or self.now_us < self.next_silence_us:
+            return
+        self.next_silence_us = self.now_us + SILENCE_TELL_US
+        self.say(f">>> Đã {silent_us // 1_000_000} giây không nhận được gói nào của nút.")
+        if silent_us > SILENCE_LIMIT_S * 1_000_000:
+            self.say(">>> Nút có thể đang khởi động lại liên tục. Nhấn Ctrl+C rồi đo lại phiên này.")
 
     def _tell_progress(self, elapsed_us):
         warming_s = self.plan.warmup_s - elapsed_us / 1e6
@@ -173,6 +201,8 @@ class SessionRecorder:
         if self.state != RECORDING:
             self.boot_count = packet.boot_count
             return
+        if self.silent_since_us is not None:
+            self.silent_since_us = self.now_us
         boot_us = self.now_us - packet.uptime_ms * 1000
         late_boot = (
             self.packets == 0 and self.plan.warmup_s and boot_us - self.start_us > RESTART_GAP_US
@@ -246,14 +276,39 @@ def split_brownouts(session):
     return accepted, during
 
 
+def longest_silence_s(session, folder):
+    """Khoảng dài nhất không có gói nào của nút trong phần ghi, tính bằng giây."""
+    times = session.samples["t_us"]
+    start_us = int(times.iloc[0]) + session.info["warmup_s"] * 1_000_000
+    end_us = int(times.iloc[-1])
+    packets = pd.read_csv(folder / "node.csv")["t_us"]
+    inside = packets[packets.between(start_us, end_us)].tolist()
+    moments = [start_us, *inside, end_us]
+    return max(after - before for before, after in pairwise(moments)) / 1e6
+
+
+def find_silence(session, folder):
+    """Câu mô tả khi nút im lặng quá lâu, None nếu bình thường hoặc cố ý làm mất gói."""
+    if session.info["event"] in SILENT_EVENTS:
+        return None
+    silence_s = longest_silence_s(session, folder)
+    if silence_s <= SILENCE_LIMIT_S:
+        return None
+    return f"có {silence_s:.0f} giây liền không nhận được gói nào của nút trong lúc ghi"
+
+
 def find_notes(folder):
     """Những điều cần ghi chú nhưng không phải đo lại."""
     session = load_session(folder)
+    notes = []
     accepted = len(split_brownouts(session)[0])
-    if not accepted:
-        return []
-    when = "sau khi cắm lại nguồn" if session.info["event"] else "trong lúc đợi bo ấm"
-    return [f"nút tụt áp {accepted} lần {when}, vẫn dùng được phiên này"]
+    if accepted:
+        when = "sau khi cắm lại nguồn" if session.info["event"] else "trong lúc đợi bo ấm"
+        notes.append(f"nút tụt áp {accepted} lần {when}, vẫn dùng được phiên này")
+    silence = find_silence(session, folder)
+    if silence:  # chỉ còn ở phiên kiểm tra, phiên khác đã bị yêu cầu đo lại
+        notes.append(f"{silence}, phiên kiểm tra vẫn được giữ")
+    return notes
 
 
 def find_problems(folder, has_receiver=True):
@@ -274,7 +329,13 @@ def find_problems(folder, has_receiver=True):
     if info["node_packets"] == 0:
         problems.append("trạm thu không nhận được gói nào của nút")
         return problems
-    if info["event"] != "doi_che_do" and info["node_modes"] not in ([info["mode"]], []):
+    silence = find_silence(session, folder)
+    if silence and info["purpose"] != TEST:
+        problems.append(silence)
+    # Khởi động lại thì nút về T1, nên phiên kiểm tra bị tụt áp có thể thấy cả hai chế độ.
+    kept_brownout = brownouts and info["purpose"] == TEST and info["mode"] in info["node_modes"]
+    mode_changes = info["event"] == "doi_che_do" or kept_brownout
+    if not mode_changes and info["node_modes"] not in ([info["mode"]], []):
         problems.append(f"nút chạy ở {', '.join(info['node_modes'])}, cần {info['mode']}")
     expected = "1.0.1" if info["firmware"] == "A_phay" else "1.0.0"
     if info["node_versions"] != [expected]:

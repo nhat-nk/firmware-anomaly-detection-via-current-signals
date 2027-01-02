@@ -91,6 +91,8 @@ def write_session(folder, chosen, seed=0, temp_c=27.0):
         }
     ).to_csv(folder / "samples.csv", index=False)
     temperatures(t_us, temp_c).to_csv(folder / "temperature.csv", index=False)
+    sent_us = np.arange(t_us[0] + 5_000_000, t_us[-1], 10_000_000)
+    pd.DataFrame({"t_us": sent_us}).to_csv(folder / "node.csv", index=False)
     info = json.dumps(session_info(chosen), ensure_ascii=False)
     (folder / "session.json").write_text(info, encoding="utf-8")
     return folder

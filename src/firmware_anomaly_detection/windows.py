@@ -82,6 +82,11 @@ def make_windows(t_us, current_ma, start_us, temperature=None, skip_after_off_us
     return windows
 
 
+def is_real_temperature(celsius):
+    """DS18B20 vừa khởi động lại thì trả về đúng 85,0 °C, đó không phải nhiệt độ phòng."""
+    return celsius != 85.0
+
+
 def latest_temperature(temperature, t_us):
     """Nhiệt độ đọc được gần nhất trước t_us, NaN nếu chưa có lần đọc nào."""
     if temperature is None or len(temperature) == 0:

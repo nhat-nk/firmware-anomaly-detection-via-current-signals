@@ -4,9 +4,10 @@ from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
-from fake_node import measured, plan, recorder_lines
+from fake_node import measured, plan, recorder_lines, write_session
 
 from firmware_anomaly_detection.alarm import session_result
+from firmware_anomaly_detection.measured import load_measured
 from firmware_anomaly_detection.model import train_and_lock
 from firmware_anomaly_detection.monitor import (
     GREEN,
@@ -17,6 +18,7 @@ from firmware_anomaly_detection.monitor import (
     render,
 )
 from firmware_anomaly_detection.schedule import THRESHOLD
+from firmware_anomaly_detection.stream import Temperature
 from firmware_anomaly_detection.windows import make_windows
 
 
@@ -98,6 +100,21 @@ def test_recorder_restart_begins_again(locked):
     boot, _ = feed(monitor, lines, None)
     feed(monitor, [line.replace("ab12cd34", "ffffffff") for line in lines], boot)
     assert len(monitor.log) == 6
+
+
+def test_sensor_restart_value_is_ignored_live_and_offline(locked, tmp_path):
+    chosen = plan(record_s=32)
+    folder = write_session(tmp_path / "phien", chosen)
+    start_us = load_measured(folder).start_us
+    readings = [(1, 27.0), (12, 85.0), (22, 27.5)]
+    lines = [f"{start_us + second * 1_000_000},{celsius}" for second, celsius in readings]
+    (folder / "temperature.csv").write_text("\n".join(["t_us,temp_c", *lines]) + "\n")
+    assert load_measured(folder).windows()["temp_c"].tolist() == [27.0, 27.0, 27.5]
+
+    monitor = DeviceMonitor("Nút IoT", locked, "z-score", 0)
+    for second, celsius in readings[:2]:
+        monitor.add_temperature(Temperature(second * 1_000_000, celsius))
+    assert monitor.temp_c == 27.0
 
 
 def test_offline_windows_start_at_the_same_sample():

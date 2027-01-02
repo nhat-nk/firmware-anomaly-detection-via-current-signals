@@ -8,6 +8,7 @@
 #include <Preferences.h>
 #include <WiFi.h>
 #include <esp_now.h>
+#include <esp_sleep.h>
 #include <esp_system.h>
 #include <esp_wifi.h>
 
@@ -23,12 +24,16 @@ const int BUTTON_PIN = 7;
 
 const uint32_t HIDDEN_PERIOD_MS = 500;
 const uint32_t SEND_TIMEOUT_MS = 200;
+const uint32_t RADIO_OFF_MS = 100;
+const int8_t TX_POWER = 52;  // 13 dBm, đơn vị là 0,25 dBm
 const int HISTORY = 64;
 
 DHT dht(DHT_PIN, DHT11);
 Button button;
 SemaphoreHandle_t send_done;
 volatile bool send_ok = false;
+
+RTC_DATA_ATTR uint8_t reset_reason = 0;  // vẫn còn sau khi ngủ sâu
 
 uint8_t mode = 1;
 Packet packet = {};
@@ -95,6 +100,7 @@ bool send(const Packet &data) {
   send_ok = false;
   xSemaphoreTake(send_done, 0);
   WiFi.mode(WIFI_STA);
+  esp_wifi_set_max_tx_power(TX_POWER);
   esp_wifi_set_channel(RADIO_CHANNEL, WIFI_SECOND_CHAN_NONE);
   if (esp_now_init() == ESP_OK) {
     esp_now_register_send_cb(on_sent);
@@ -150,18 +156,35 @@ void hidden_work(void *) {
 void remember_boot() {
   Preferences store;
   store.begin("nut", false);
-  packet.reset_reason = (uint8_t)esp_reset_reason();
-  packet.boot_count = store.getUInt("khoi_dong", 0) + 1;
-  packet.brownouts = store.getUShort("tut_ap", 0);
-  store.putUInt("khoi_dong", packet.boot_count);
-  if (packet.reset_reason == ESP_RST_BROWNOUT) {
-    packet.brownouts++;
-    store.putUShort("tut_ap", packet.brownouts);
+  store.putUInt("khoi_dong", store.getUInt("khoi_dong", 0) + 1);
+  if (reset_reason == ESP_RST_BROWNOUT) {
+    store.putUShort("tut_ap", store.getUShort("tut_ap", 0) + 1);
   }
   store.end();
 }
 
+// Khi chip khởi động lại vì tụt áp, bộ thu phát sóng vẫn bật và tốn thêm khoảng 45 mA,
+// nên lần gửi sau dễ tụt áp tiếp. Ngủ sâu thì bộ thu phát mới tắt hẳn.
+// Lần khởi động nào cũng ngủ một lần như vậy để mọi phiên đo bắt đầu giống nhau.
+void turn_radio_off() {
+  if (esp_reset_reason() == ESP_RST_DEEPSLEEP) return;  // vừa ngủ dậy
+  reset_reason = (uint8_t)esp_reset_reason();
+  remember_boot();
+  esp_sleep_enable_timer_wakeup(RADIO_OFF_MS * 1000ULL);
+  esp_deep_sleep_start();
+}
+
+void load_boot_record() {
+  Preferences store;
+  store.begin("nut", true);
+  packet.reset_reason = reset_reason;
+  packet.boot_count = store.getUInt("khoi_dong", 0);
+  packet.brownouts = store.getUShort("tut_ap", 0);
+  store.end();
+}
+
 void setup() {
+  turn_radio_off();
   Serial.begin(115200);
   setCpuFrequencyMhz(240);
   pinMode(LED_PIN, OUTPUT);
@@ -173,7 +196,7 @@ void setup() {
   strncpy(packet.version, NODE_VERSION, sizeof(packet.version));
   packet.temp_x10 = NO_VALUE;
   packet.humidity_x10 = NO_VALUE;
-  remember_boot();
+  load_boot_record();
   dht.begin();
 
   Serial.printf("# nut %s, tu nhan phien ban %s, khoi dong lan %lu, ly do %u, tut ap %u lan\n",

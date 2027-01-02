@@ -8,7 +8,7 @@ import pandas as pd
 
 from firmware_anomaly_detection.io import load_session
 from firmware_anomaly_detection.selection import valid_samples
-from firmware_anomaly_detection.windows import OK, make_windows
+from firmware_anomaly_detection.windows import OK, is_real_temperature, make_windows
 
 NO_TEMPERATURE = pd.DataFrame({"t_us": [], "temp_c": []})
 
@@ -39,6 +39,7 @@ def load_measured(folder):
     keep = valid_samples(samples["shunt_raw"], samples["flag"]) & (samples["t_us"] >= start_us)
     path = folder / "temperature.csv"
     temperature = pd.read_csv(path) if path.is_file() else NO_TEMPERATURE
+    temperature = temperature[is_real_temperature(temperature["temp_c"])].reset_index(drop=True)
     return Measured(
         session.info,
         samples["t_us"][keep].to_numpy(),

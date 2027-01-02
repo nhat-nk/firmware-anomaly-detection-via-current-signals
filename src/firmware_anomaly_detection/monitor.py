@@ -28,7 +28,13 @@ from firmware_anomaly_detection.stream import (
     Temperature,
     parse_recorder_line,
 )
-from firmware_anomaly_detection.windows import OFF_MA, OK, WINDOW_US, WindowMaker
+from firmware_anomaly_detection.windows import (
+    OFF_MA,
+    OK,
+    WINDOW_US,
+    WindowMaker,
+    is_real_temperature,
+)
 
 GREEN, YELLOW, RED, GREY = "xanh", "vàng", "đỏ", "xám"
 LOOKS = {
@@ -62,7 +68,8 @@ class DeviceMonitor:
     def add_temperature(self, item):
         # Đóng đoạn cũ trước, để nhiệt độ mới không bị tính cho đoạn đã kết thúc.
         self._finish_windows(item.t_us)
-        self.temp_c = item.celsius
+        if is_real_temperature(item.celsius):
+            self.temp_c = item.celsius
 
     def add_sample(self, sample):
         if self.start_us is None:

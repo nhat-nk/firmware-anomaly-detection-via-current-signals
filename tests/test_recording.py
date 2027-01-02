@@ -3,6 +3,7 @@
 import json
 
 import numpy as np
+import pandas as pd
 from fake_node import (
     current,
     packet_line,
@@ -135,6 +136,14 @@ def test_brownout_means_measuring_again_except_in_the_test_part(tmp_path):
     assert problems_of(tmp_path / "b", plan(warmup_s=5, record_s=12, purpose=TEST), **brownout) == []
 
 
+def test_test_session_is_kept_when_a_brownout_sends_the_node_back_to_t1(tmp_path):
+    chosen = plan(mode="T2", warmup_s=5, record_s=12, purpose=TEST)
+    both = {"node_modes": ["T1", "T2"]}
+    brownout = {"restarts": [{"t_us": 9_000_000, "reason": 9}]}
+    assert problems_of(tmp_path / "a", chosen, **both, **brownout) == []
+    assert problems_of(tmp_path / "b", chosen, **both)
+
+
 def test_brownout_while_warming_up_is_only_noted(tmp_path):
     brownout = {"restarts": [{"t_us": 3_000_000, "reason": 9}]}
     assert problems_of(tmp_path, plan(warmup_s=5, record_s=12), **brownout) == []
@@ -149,6 +158,43 @@ def test_brownout_after_the_planned_power_cut_is_only_noted(tmp_path):
     assert problems("a", "mat_dien", 60_000_000) == []
     assert problems("b", "mat_dien", 20_000_000)
     assert problems("c", "nong_len", 60_000_000)
+
+
+def silent_session(folder, chosen, last_packet_s):
+    """Phiên mà trạm thu không nhận được gói nào nữa kể từ giây last_packet_s."""
+    write_session(folder, chosen)
+    sent_us = np.arange(5_000_000, last_packet_s * 1_000_000, 10_000_000)
+    pd.DataFrame({"t_us": sent_us}).to_csv(folder / "node.csv", index=False)
+    return find_problems(folder)
+
+
+def test_node_that_stops_sending_means_measuring_again(tmp_path):
+    chosen = plan(warmup_s=20, record_s=100)
+    assert "100 giây" in silent_session(tmp_path / "a", chosen, last_packet_s=20)[0]
+    assert "nhận được gói" in silent_session(tmp_path / "b", chosen, last_packet_s=50)[0]
+    assert silent_session(tmp_path / "c", chosen, last_packet_s=100) == []
+
+
+def test_silence_is_only_noted_in_the_test_part(tmp_path):
+    chosen = plan(warmup_s=20, record_s=100, purpose=TEST)
+    assert silent_session(tmp_path / "a", chosen, last_packet_s=20) == []
+    assert "vẫn được giữ" in find_notes(tmp_path / "a")[0]
+
+
+def test_silence_is_expected_when_the_receiver_is_unplugged(tmp_path):
+    chosen = plan(warmup_s=0, record_s=100, purpose=EVENT, event="tat_tram_thu")
+    assert silent_session(tmp_path / "a", chosen, last_packet_s=10) == []
+
+
+def test_silence_is_told_on_the_screen(tmp_path):
+    recorder, told = start(tmp_path, plan(warmup_s=5, record_s=200))
+    recorder.feed_recorder(power(2, 0) + power(20, 41, start_s=2))
+    recorder.feed_receiver([packet_line(18)])
+    recorder.feed_recorder(power(25, 41, start_s=22))
+    assert not any("không nhận được gói" in text for text in told)
+    recorder.feed_recorder(power(50, 41, start_s=47))
+    assert sum("không nhận được gói" in text for text in told) == 2
+    assert sum("Ctrl+C" in text for text in told) == 1
 
 
 def test_wrong_build_or_mode_is_noticed(tmp_path):
